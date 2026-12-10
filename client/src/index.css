@@ -1,0 +1,83 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #211820;
+  background: #ffffff;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Jibril Cosmetics brand colours */
+  --color-primary: #e91e63;
+  --color-primary-dark: #c21850;
+  --color-primary-light: #f8dce8;
+
+  --color-gold: #d6a64b;
+  --color-black: #171318;
+
+  /* Interface colours */
+  --color-bg: #fffafb;
+  --color-surface: #ffffff;
+  --color-muted: #81747b;
+  --color-border: #f0e3e9;
+
+  /* Typography */
+  --font-heading: 'Playfair Display', serif;
+  --font-body: 'DM Sans', sans-serif;
+
+  /* Reusable effects */
+  --shadow-soft: 0 8px 30px rgba(36, 15, 26, 0.07);
+  --radius-card: 12px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  background: var(--color-bg);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.checkout-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 35px 20px;
+  background: var(--color-bg);
+}
+
+::selection {
+  background: var(--color-primary-light);
+  color: var(--color-black);
+}

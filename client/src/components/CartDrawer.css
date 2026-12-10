@@ -1,0 +1,135 @@
+
+.cart-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 1000;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.cart-drawer {
+    width: 100%;
+    max-width: 430px;
+    height: 100%;
+    background: #faf8f4;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    animation: slideIn 0.3s ease;
+}
+
+.cart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.cart-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+}
+
+.cart-header button {
+    border: none;
+    background: none;
+    font-size: 30px;
+}
+
+.empty-cart {
+    margin: auto;
+    color: var(--color-muted);
+}
+
+.cart-items {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 0;
+}
+
+.cart-item {
+    display: flex;
+    gap: 16px;
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.cart-item-image {
+    width: 95px;
+    height: 110px;
+    flex-shrink: 0;
+    background: #eee8df;
+}
+
+.cart-item-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cart-item-info h3 {
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.cart-item-info p {
+    color: var(--color-muted);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.quantity-controls button {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--color-border);
+    background: white;
+}
+
+.remove-item {
+    border: none;
+    background: none;
+    color: var(--color-muted);
+    text-decoration: underline;
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+.cart-footer {
+    border-top: 1px solid var(--color-border);
+    padding-top: 20px;
+}
+
+.cart-subtotal {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.checkout-button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    background: var(--color-primary);
+    color: white;
+    letter-spacing: 1px;
+}
+
+@keyframes slideIn {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+
+@media (max-width: 480px) {
+    .cart-drawer {
+        padding: 22px;
+    }
+}

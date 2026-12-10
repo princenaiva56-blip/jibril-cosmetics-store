@@ -1,0 +1,134 @@
+
+.checkout-form {
+    width: 100%;
+    max-width: 520px;
+    margin: 30px auto;
+    padding: 38px;
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    box-shadow: 0 12px 35px rgba(41, 37, 31, 0.05);
+}
+
+.checkout-form > button:first-child {
+    border: none;
+    background: none;
+    color: var(--color-muted);
+    font-size: 13px;
+    margin-bottom: 30px;
+}
+
+.checkout-form h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    font-weight: 500;
+    margin-bottom: 8px;
+}
+
+.checkout-form > p {
+    color: var(--color-muted);
+    font-size: 14px;
+    margin-bottom: 28px;
+}
+
+.checkout-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.checkout-form label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 13px;
+    color: var(--color-primary);
+}
+
+.checkout-form input,
+.checkout-form textarea {
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    background: #fdfcfb;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.checkout-form input:focus,
+.checkout-form textarea:focus {
+    border-color: #a88765;
+}
+
+.checkout-form textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+
+.checkout-form form button {
+    margin-top: 24px;
+    padding: 16px;
+    border: none;
+    border-radius: 3px;
+    background: var(--color-primary);
+    color: white;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    transition: opacity 0.2s;
+}
+
+.checkout-form form button:hover {
+    opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+    .checkout-form {
+        margin: 10px auto;
+        padding: 25px 20px;
+    }
+}
+
+
+.order-summary {
+    padding: 20px;
+    margin-bottom: 30px;
+    background: #faf8f4;
+    border: 1px solid var(--color-border);
+}
+
+.order-summary h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin-bottom: 18px;
+}
+
+.summary-item,
+.summary-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+
+.summary-total {
+    border-top: 1px solid var(--color-border);
+    padding-top: 16px;
+    margin-top: 18px;
+    margin-bottom: 0;
+}
+
+.checkout-error {
+  color: #b42318;
+  background: #fef3f2;
+  padding: 12px;
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
+.checkout-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
