@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./CheckoutForm.css";
+import API_BASE_URL from "../config";
 
 function CheckoutForm({ onBack, cartItems, onOrderCreated }){
     const [customer, setCustomer] = useState({
@@ -39,11 +40,11 @@ const handleSubmit = async (e) => {
     setErrorMessage("Please enter a valid Kenyan phone number.");
     return;
     }
-    
+
     try {
         setIsSubmitting(true)
 
-        const response = await fetch("http://localhost:5001/api/orders", {
+        const response = await fetch(`${API_BASE_URL}/api/orders`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"

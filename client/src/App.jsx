@@ -9,6 +9,7 @@ import OrderConfirmation from "./components/OrderConfirmation";
 
 import { Routes, Route, Navigate } from "react-router-dom";
 import ProductDetails from "./components/ProductDetails";
+import API_BASE_URL from "./config";
 
 
 function App(){
@@ -38,7 +39,7 @@ const [submittedSearch, setSubmittedSearch] = useState("");
   useEffect(() => {
     const fetchProducts = async () =>{
       try {
-        const response = await fetch("http://localhost:5001/api/products");
+        const response = await fetch(`${API_BASE_URL}/api/products`);
 
         if(!response.ok){
           throw new Error("Failed to fetch products");
@@ -60,7 +61,7 @@ const [submittedSearch, setSubmittedSearch] = useState("");
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await fetch( "http://localhost:5001/api/categories");
+        const response = await fetch(`${API_BASE_URL}/api/categories`);
 
         if(!response.ok){
           throw new Error("Failed to fetch categories");
