@@ -1,14 +1,22 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import API_BASE_URL from "../../config";
 
 function AdminProducts() {
     const [products, setProducts] = useState([]);
+    const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [showForm, setShowForm] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadingProductId, setUploadingProductId] = useState(null);
     const [editingProduct, setEditingProduct] = useState(null);
+    const [selectedImage, setSelectedImage] = useState(null);
+    const [imagePreview, setImagePreview] = useState("");
+
+    const imageInputRef = useRef(null);
+    const imageTargetProductId = useRef(null);
 
     const initialFormData = {
         name: "",
@@ -17,18 +25,29 @@ function AdminProducts() {
         price: "",
         image_url: "",
         stock_quantity: "",
-        category_id: "1"
+        category_id: ""
     };
 
     const [formData, setFormData] = useState(initialFormData);
+
+    // Clean up temporary image preview URLs
+    useEffect(() => {
+        return () => {
+            if (imagePreview.startsWith("blob:")) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
 
     const closeForm = () => {
         setShowForm(false);
         setEditingProduct(null);
         setFormData(initialFormData);
+        setSelectedImage(null);
+        setImagePreview("");
     };
 
-    // Fetch all products
+    // Fetch products and categories
     const fetchProducts = async () => {
         try {
             const response = await fetch(
@@ -49,8 +68,26 @@ function AdminProducts() {
         }
     };
 
+    const fetchCategories = async () => {
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/api/categories`
+            );
+
+            if (!response.ok) {
+                throw new Error("Failed to load categories.");
+            }
+
+            const data = await response.json();
+            setCategories(data);
+        } catch (error) {
+            setError(error.message);
+        }
+    };
+
     useEffect(() => {
         fetchProducts();
+        fetchCategories();
     }, []);
 
     // Handle form inputs
@@ -61,10 +98,107 @@ function AdminProducts() {
         });
     };
 
-    // Open form for a new product
+    // Validate selected image
+    const validateImage = (file) => {
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            throw new Error(
+                "Only JPEG, PNG and WebP images are allowed."
+            );
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            throw new Error("Image size must not exceed 5MB.");
+        }
+    };
+
+    // Handle image selection in product form
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+
+        if (!file) return;
+
+        try {
+            validateImage(file);
+
+            setError("");
+            setSelectedImage(file);
+            setImagePreview(URL.createObjectURL(file));
+        } catch (error) {
+            setError(error.message);
+            e.target.value = "";
+        }
+    };
+
+    // Upload image through backend
+    const uploadProductImage = async (productId, file) => {
+        const imageData = new FormData();
+        imageData.append("image", file);
+
+        const response = await fetch(
+            `${API_BASE_URL}/api/admin/products/${productId}/image`,
+            {
+                method: "POST",
+                credentials: "include",
+                body: imageData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Image upload failed.");
+        }
+
+        return data.product;
+    };
+
+    // Independent image upload for existing products
+    const handleStandaloneImageUpload = async (e) => {
+        const file = e.target.files[0];
+        const productId = imageTargetProductId.current;
+
+        if (!file || !productId) return;
+
+        try {
+            validateImage(file);
+
+            setError("");
+            setUploadingProductId(productId);
+
+            await uploadProductImage(productId, file);
+
+            await fetchProducts();
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setUploadingProductId(null);
+            imageTargetProductId.current = null;
+            e.target.value = "";
+        }
+    };
+
+    const handleChooseProductImage = (productId) => {
+        imageTargetProductId.current = productId;
+        imageInputRef.current?.click();
+    };
+
+    // Open form for new product
     const handleAddNew = () => {
         setEditingProduct(null);
-        setFormData(initialFormData);
+        setFormData({
+            ...initialFormData,
+            category_id: categories.length
+                ? String(categories[0].id)
+                : ""
+        });
+        setSelectedImage(null);
+        setImagePreview("");
         setError("");
         setShowForm(true);
     };
@@ -100,16 +234,30 @@ function AdminProducts() {
                 throw new Error(data.message || "Failed to save product.");
             }
 
+            const savedProduct = data.product || editingProduct || data;
+            const productId = savedProduct.id;
+
+            if (!productId) {
+                throw new Error("Product saved, but its ID was not returned.");
+            }
+
+            if (selectedImage) {
+                setUploadingImage(true);
+                await uploadProductImage(productId, selectedImage);
+            }
+
             closeForm();
             await fetchProducts();
+
         } catch (error) {
             setError(error.message);
         } finally {
             setSaving(false);
+            setUploadingImage(false);
         }
     };
 
-    // Open form with existing product details
+    // Edit existing product
     const handleEdit = (product) => {
         setEditingProduct(product);
 
@@ -123,6 +271,8 @@ function AdminProducts() {
             category_id: String(product.category_id)
         });
 
+        setSelectedImage(null);
+        setImagePreview(product.image_url || "");
         setError("");
         setShowForm(true);
     };
@@ -160,18 +310,18 @@ function AdminProducts() {
         }
     };
 
-    //Get Stock Status
+    // Get stock status
     const getStockStatus = (quantity) => {
-    if (quantity === 0) {
-        return { label: "Out of Stock", className: "out-of-stock" };
-    }
+        if (quantity === 0) {
+            return { label: "Out of Stock", className: "out-of-stock" };
+        }
 
-    if (quantity <= 5) {
-        return { label: "Low Stock", className: "low-stock" };
-    }
+        if (quantity <= 5) {
+            return { label: "Low Stock", className: "low-stock" };
+        }
 
-    return { label: "In Stock", className: "in-stock" };
-};
+        return { label: "In Stock", className: "in-stock" };
+    };
 
     if (loading) {
         return <p>Loading products...</p>;
@@ -180,13 +330,24 @@ function AdminProducts() {
     return (
         <section className="admin-products">
 
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleStandaloneImageUpload}
+                style={{ display: "none" }}
+            />
+
             <div className="products-header">
                 <div>
                     <h1>Product Management</h1>
                     <p>Manage your store products and inventory.</p>
                 </div>
 
-                <button onClick={handleAddNew}>
+                <button
+                    onClick={handleAddNew}
+                    disabled={categories.length === 0}
+                >
                     + Add Product
                 </button>
             </div>
@@ -280,13 +441,27 @@ function AdminProducts() {
                             </div>
                         </div>
 
-                        <label>Image URL</label>
+                        <label>Product Image</label>
                         <input
-                            name="image_url"
-                            placeholder="https://..."
-                            value={formData.image_url}
-                            onChange={handleChange}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleImageChange}
                         />
+
+                        {imagePreview && (
+                            <div className="product-image-preview">
+                                <img
+                                    src={imagePreview}
+                                    alt="Product preview"
+                                    style={{
+                                        width: "150px",
+                                        height: "150px",
+                                        objectFit: "contain",
+                                        marginTop: "10px"
+                                    }}
+                                />
+                            </div>
+                        )}
 
                         <label>Category</label>
                         <select
@@ -295,8 +470,18 @@ function AdminProducts() {
                             onChange={handleChange}
                             required
                         >
-                            <option value="1">Skincare</option>
-                            <option value="2">Haircare</option>
+                            <option value="" disabled>
+                                Select a category
+                            </option>
+
+                            {categories.map((category) => (
+                                <option
+                                    key={category.id}
+                                    value={category.id}
+                                >
+                                    {category.name}
+                                </option>
+                            ))}
                         </select>
 
                         <div className="product-form-actions">
@@ -310,11 +495,13 @@ function AdminProducts() {
                             </button>
 
                             <button type="submit" disabled={saving}>
-                                {saving
-                                    ? "Saving..."
-                                    : editingProduct
-                                        ? "Update Product"
-                                        : "Save Product"}
+                                {uploadingImage
+                                    ? "Uploading Image..."
+                                    : saving
+                                        ? "Saving..."
+                                        : editingProduct
+                                            ? "Update Product"
+                                            : "Save Product"}
                             </button>
                         </div>
                     </form>
@@ -343,21 +530,28 @@ function AdminProducts() {
                                 <td>{product.name}</td>
                                 <td>{product.brand || "—"}</td>
                                 <td>{product.category_name || "—"}</td>
+
                                 <td>
                                     KSh {Number(product.price).toLocaleString()}
                                 </td>
 
- <td>
-    <div className="stock-info">
-        <strong>{product.stock_quantity} units</strong>
+                                <td>
+                                    <div className="stock-info">
+                                        <strong>
+                                            {product.stock_quantity} units
+                                        </strong>
 
-        <span className={`stock-badge ${getStockStatus(
-            Number(product.stock_quantity)
-        ).className}`}>
-            {getStockStatus(Number(product.stock_quantity)).label}
-        </span>
-    </div>
-</td>
+                                        <span className={`stock-badge ${
+                                            getStockStatus(
+                                                Number(product.stock_quantity)
+                                            ).className
+                                        }`}>
+                                            {getStockStatus(
+                                                Number(product.stock_quantity)
+                                            ).label}
+                                        </span>
+                                    </div>
+                                </td>
 
                                 <td>
                                     <span className={
@@ -374,6 +568,16 @@ function AdminProducts() {
                                         onClick={() => handleEdit(product)}
                                     >
                                         Edit
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleChooseProductImage(product.id)}
+                                        disabled={uploadingProductId !== null}
+                                    >
+                                        {uploadingProductId === product.id
+                                            ? "Uploading..."
+                                            : "Upload Image"}
                                     </button>
 
                                     <button

@@ -194,7 +194,7 @@ const updateAdminProduct = async (req, res) => {
                  brand = $2,
                  description = $3,
                  price = $4,
-                 image_url = $5,
+                 image_url = COALESCE($5, image_url),
                  stock_quantity = $6,
                  category_id = $7
              WHERE id = $8
