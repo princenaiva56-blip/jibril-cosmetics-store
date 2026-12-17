@@ -128,4 +128,117 @@ const restoreOrderStock = async (orderId) => {
     }
 };
 
-module.exports = { restoreOrderStock };
+
+const updateOrderStatus = async (orderId, newStatus) => {
+    const allowedStatuses = [
+        "processing",
+        "shipped",
+        "delivered",
+        "cancelled"
+    ];
+
+    if (!allowedStatuses.includes(newStatus)) {
+        throw new Error("Invalid order status.");
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const result = await client.query(
+            `SELECT id, order_status, payment_status,
+                    stock_reserved, stock_restored
+             FROM orders
+             WHERE id = $1
+             FOR UPDATE`,
+            [orderId]
+        );
+
+        if (result.rowCount === 0) {
+            const error = new Error("Order not found.");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const order = result.rows[0];
+
+        if (order.order_status === "cancelled") {
+            throw new Error("Cancelled orders cannot be changed.");
+        }
+
+        const validTransitions = {
+            pending: ["processing", "cancelled"],
+            processing: ["shipped"],
+            shipped: ["delivered"],
+            delivered: []
+        };
+
+        if (!validTransitions[order.order_status]?.includes(newStatus)) {
+            throw new Error(
+                `Cannot change order from ${order.order_status} to ${newStatus}.`
+            );
+        }
+
+        if (newStatus === "cancelled") {
+            if (order.payment_status === "paid") {
+                throw new Error(
+                    "Paid orders cannot be cancelled through this action."
+                );
+            }
+
+            if (
+                order.payment_status === "pending" &&
+                order.stock_reserved &&
+                !order.stock_restored
+            ) {
+                const items = await client.query(
+                    `SELECT product_id, quantity
+                     FROM order_items
+                     WHERE order_id = $1`,
+                    [orderId]
+                );
+
+                for (const item of items.rows) {
+                    await client.query(
+                        `UPDATE products
+                         SET stock_quantity = stock_quantity + $1
+                         WHERE id = $2`,
+                        [item.quantity, item.product_id]
+                    );
+                }
+
+                await client.query(
+                    `UPDATE orders
+                     SET stock_restored = TRUE
+                     WHERE id = $1`,
+                    [orderId]
+                );
+            }
+        } else if (order.payment_status !== "paid") {
+            throw new Error(
+                "Only paid orders can be processed, shipped or delivered."
+            );
+        }
+
+        await client.query(
+            `UPDATE orders
+             SET order_status = $1
+             WHERE id = $2`,
+            [newStatus, orderId]
+        );
+
+        await client.query("COMMIT");
+
+        return { message: "Order status updated successfully." };
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
+};
+
+
+module.exports = { restoreOrderStock, updateOrderStatus };

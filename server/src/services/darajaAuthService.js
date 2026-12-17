@@ -50,8 +50,8 @@ const getDarajaAccessToken = async () => {
 
     const expiresIn = Number(data.expires_in || 3600);
 
-    tokenExpiresAt = Date.now() + (expiresIn - 60) * 1000;
-
+    tokenExpiresAt = Date.now() + Math.max(expiresIn - 60, 0) * 1000;
+    
     return cachedToken;
 };
 

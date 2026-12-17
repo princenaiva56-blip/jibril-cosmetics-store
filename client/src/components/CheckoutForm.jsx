@@ -1,8 +1,9 @@
+
 import { useState } from "react";
 import "./CheckoutForm.css";
 import API_BASE_URL from "../config";
 
-function CheckoutForm({ onBack, cartItems, onOrderCreated }){
+function CheckoutForm({ onBack, cartItems, onOrderCreated }) {
     const [customer, setCustomer] = useState({
         name: "",
         phone: "",
@@ -10,8 +11,8 @@ function CheckoutForm({ onBack, cartItems, onOrderCreated }){
         instructions: ""
     });
 
-const [isSubmitting, setIsSubmitting] = useState(false);
-const [errorMessage, setErrorMessage] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -23,59 +24,108 @@ const [errorMessage, setErrorMessage] = useState("");
     };
 
     const isValidKenyanPhone = (phone) => {
-    const cleanedPhone = phone.replace(/\s+/g, "");
+        const cleanedPhone = phone.replace(/\s+/g, "");
 
-    return /^(07|01)\d{8}$/.test(cleanedPhone) ||
-           /^254(7|1)\d{8}$/.test(cleanedPhone);
-};
+        return /^(07|01)\d{8}$/.test(cleanedPhone) ||
+               /^254(7|1)\d{8}$/.test(cleanedPhone);
+    };
 
-const handleSubmit = async (e) => {
-    e.preventDefault();
+    // Safely handles JSON and non-JSON server responses.
+    const getResponseData = async (response) => {
+        const contentType = response.headers.get("content-type") || "";
 
-    if (isSubmitting) return;
-
-    setErrorMessage("");
-
-    if (!isValidKenyanPhone(customer.phone)) {
-    setErrorMessage("Please enter a valid Kenyan phone number.");
-    return;
-    }
-
-    try {
-        setIsSubmitting(true)
-
-        const response = await fetch(`${API_BASE_URL}/api/orders`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                customer,
-                items: cartItems.map(item => ({
-                    productId: item.id,
-                    quantity: item.quantity
-                }))
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || "Failed to create order.");
+        if (contentType.includes("application/json")) {
+            return await response.json();
         }
 
-        onOrderCreated(data.order);
+        const text = await response.text();
 
-    } catch (error) {
-        console.error("Checkout error:", error.message);
-        setErrorMessage(error.message)
-    } finally{
-        setIsSubmitting(false)
-    }
-};
+        return {
+            message: response.ok
+                ? "The server returned an unexpected response."
+                : `Server error (${response.status}). Please try again.`
+        };
+    };
 
-    return(
-       <section className="checkout-form">
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (isSubmitting) return;
+
+        setErrorMessage("");
+
+        if (!isValidKenyanPhone(customer.phone)) {
+            setErrorMessage("Please enter a valid Kenyan phone number.");
+            return;
+        }
+
+        try {
+            setIsSubmitting(true);
+
+            // Create order
+            const response = await fetch(`${API_BASE_URL}/api/orders`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    customer,
+                    items: cartItems.map(item => ({
+                        productId: item.id,
+                        quantity: item.quantity
+                    }))
+                })
+            });
+
+            const data = await getResponseData(response);
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Failed to create order."
+                );
+            }
+
+            if (!data.order?.id) {
+                throw new Error("Order was created, but the server returned incomplete order details. Please contact support before trying again.");
+            }
+
+            // Initiate M-Pesa payment
+            const paymentResponse = await fetch(
+                `${API_BASE_URL}/api/payments/${data.order.id}/initiate`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                }
+            );
+
+            const paymentData = await getResponseData(paymentResponse);
+
+            if (!paymentResponse.ok) {
+                throw new Error(
+                    paymentData.message ||
+                    "Failed to initiate M-PESA payment."
+                );
+            }
+
+            onOrderCreated({
+                ...data.order,
+                payment: paymentData
+            });
+
+        } catch (error) {
+            console.error("Checkout error:", error);
+            setErrorMessage(
+                error.message || "Something went wrong. Please try again."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <section className="checkout-form">
             <button type="button" onClick={onBack}>
                 ← Back to bag
             </button>
@@ -121,10 +171,10 @@ const handleSubmit = async (e) => {
                 />
 
                 {errorMessage && (
-                    <p className="checkout-error">
+                    <p className="checkout-error" role="alert">
                         {errorMessage}
                     </p>
-                    )}
+                )}
 
                 <button type="submit" disabled={isSubmitting}>
                     {isSubmitting ? "PLACING ORDER..." : "CONTINUE"}

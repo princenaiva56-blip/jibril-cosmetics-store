@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { restoreOrderStock } = require("../services/orderStockService");
 
 const createOrder = async (req, res) => {
     let client;
@@ -200,5 +201,83 @@ if (client) {
 }
 };
 
+//Order cancellation
+const cancelOrder = async (req, res) => {
+    const orderId = Number(req.params.orderId);
 
-module.exports = { createOrder };
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+        return res.status(400).json({
+            message: "Invalid order ID."
+        });
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const orderResult = await client.query(
+            `SELECT id, order_status, payment_status,
+                    stock_reserved, stock_restored
+             FROM orders
+             WHERE id = $1
+             FOR UPDATE`,
+            [orderId]
+        );
+
+        if (orderResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+
+            return res.status(404).json({
+                message: "Order not found."
+            });
+        }
+
+        const order = orderResult.rows[0];
+
+        if (
+            order.payment_status !== "pending" ||
+            order.order_status !== "pending"
+        ) {
+            await client.query("ROLLBACK");
+
+            return res.status(409).json({
+                message: "Only pending unpaid orders can be cancelled."
+            });
+        }
+
+        await client.query(
+            `UPDATE orders
+             SET order_status = 'cancelled'
+             WHERE id = $1`,
+            [orderId]
+        );
+
+        await client.query("COMMIT");
+
+        const restoration = order.stock_reserved
+            ? await restoreOrderStock(orderId)
+            : null;
+
+        return res.status(200).json({
+            message: "Order cancelled successfully.",
+            orderId,
+            stockRestoration: restoration
+        });
+
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+
+        console.error("Cancel order error:", error);
+
+        return res.status(500).json({
+            message: "Could not cancel order."
+        });
+
+    } finally {
+        client.release();
+    }
+};
+
+
+module.exports = { createOrder, cancelOrder };

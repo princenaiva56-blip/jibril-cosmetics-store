@@ -7,10 +7,11 @@ import CheckoutForm from "./components/CheckoutForm";
 import OrderReview from "./components/OrderReview";
 import OrderConfirmation from "./components/OrderConfirmation";
 
-import { Routes, Route, Navigate } from "react-router-dom";
 import ProductDetails from "./components/ProductDetails";
 import API_BASE_URL from "./config";
 
+import { Routes, Route, Navigate } from "react-router-dom";
+import AdminApp from "./components/admin/AdminApp";
 
 function App(){
   const [ products, setProducts] = useState([]);
@@ -76,6 +77,10 @@ const [submittedSearch, setSubmittedSearch] = useState("");
 
     fetchCategories();
   }, [])
+
+  if (window.location.pathname.startsWith("/admin")) {
+    return <AdminApp />;
+}
 
   if (loading) return <p>Loading products...</p>
   if (error) return <p>{error}</p>
